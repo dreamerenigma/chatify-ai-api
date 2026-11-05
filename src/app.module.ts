@@ -1,7 +1,12 @@
+import appConfig from './config/configuration.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import appConfig from './config/configuration.js';
 import { envValidationSchema } from './config/env.validation.js';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { ConversationsModule } from './modules/conversations/conversations.module.js';
+import { MessagesModule } from './modules/messages/messages.module.js';
+import { UsersModule } from './modules/users/users.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
 
 @Module({
   imports: [
@@ -11,8 +16,12 @@ import { envValidationSchema } from './config/env.validation.js';
       validationSchema: envValidationSchema,
       envFilePath: '.env',
     }),
+    PrismaModule,
+    AuthModule,
+    ConversationsModule,
+    MessagesModule,
+    UsersModule,
   ],
-  controllers: [],
-  providers: [],
 })
+
 export class AppModule {}

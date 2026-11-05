@@ -49,3 +49,7 @@ Desktop.ini
 
 # Prisma generated client
 /src/generated/prisma/
+
+# Firebase Admin credentials
+/secrets/
+*.service-account.json
