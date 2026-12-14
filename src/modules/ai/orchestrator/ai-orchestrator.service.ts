@@ -69,30 +69,47 @@ export class AiOrchestrator {
       const messages = await this.contextBuilder.build(conversationId);
       const response = await this.modelGateway.generate(this.providerName, { messages, model: this.model, temperature: 0.7, maxTokens: 2048 });
 
-      const completedMessage = await this.prisma.message.update({
-        where: { id: assistantMessage.id },
-        data: {
-          content: response.content,
-          status: MessageStatus.COMPLETED,
-          model: response.model,
-          provider: response.provider,
-          promptTokens: response.usage.promptTokens,
-          completionTokens: response.usage.completionTokens,
-          metadata: {
-            totalTokens: response.usage.totalTokens,
-            finishReason: response.finishReason ?? null,
+      const [completedMessage] = await this.prisma.$transaction([
+        this.prisma.message.update({
+          where: { id: assistantMessage.id },
+          data: {
+            content: response.content,
+            status: MessageStatus.COMPLETED,
+            model: response.model,
+            provider: response.provider,
+            promptTokens: response.usage.promptTokens,
+            completionTokens: response.usage.completionTokens,
+            metadata: {
+              totalTokens: response.usage.totalTokens,
+              finishReason: response.finishReason ?? null,
+            },
           },
-        },
-      });
+        }),
+
+        this.prisma.conversation.update({
+          where: { id: conversationId },
+          data: { updatedAt: new Date() },
+        }),
+      ]);
 
       return { userMessage, assistantMessage: completedMessage };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown AI generation error';
 
-      await this.prisma.message.update({
-        where: { id: assistantMessage.id },
-        data: { status: MessageStatus.FAILED, error: errorMessage },
-      });
+      await this.prisma.$transaction([
+        this.prisma.message.update({
+          where: { id: assistantMessage.id },
+          data: {
+            status: MessageStatus.FAILED,
+            error: errorMessage,
+          },
+        }),
+
+        this.prisma.conversation.update({
+          where: { id: conversationId },
+          data: { updatedAt: new Date() },
+        }),
+      ]);
 
       throw new BadGatewayException('AI generation failed');
     }

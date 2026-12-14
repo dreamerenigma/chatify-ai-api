@@ -3,14 +3,19 @@ import { ConfigService } from '@nestjs/config';
 import type { AiProvider } from '../../contracts/ai-provider.interface.js';
 import type { AiGenerationRequest } from '../../contracts/ai-generation-request.interface.js';
 import type { AiGenerationResponse } from '../../contracts/ai-generation-response.interface.js';
+import type { AiGenerationMessage } from '../../contracts/ai-generation-message.interface.js';
 
 interface OllamaChatResponse {
   model: string;
-  message: {role: string; content: string};
+  message: { role: string; content: string };
   done: boolean;
   done_reason?: string;
   prompt_eval_count?: number;
   eval_count?: number;
+}
+
+interface OllamaErrorResponse {
+  error?: string;
 }
 
 @Injectable()
@@ -25,18 +30,35 @@ export class OllamaProvider implements AiProvider {
     this.keepAlive = this.configService.get<string>('OLLAMA_KEEP_ALIVE', '10m');
   }
 
-  async generate(
-    request: AiGenerationRequest,
-  ): Promise<AiGenerationResponse> {
+  private mapMessage(message: AiGenerationMessage) {
+    if (typeof message.content === 'string') {
+      return {
+        role: message.role,
+        content: message.content,
+      };
+    }
+
+    const text = message.content .filter((part) => part.type === 'text').map((part) => part.text).join('\n');
+    const images = message.content.filter((part) => part.type === 'image').map((part) => part.data);
+
+    return {
+      role: message.role,
+      content: text,
+      ...(images.length > 0 ? { images } : {}),
+    };
+  }
+
+  async generate(request: AiGenerationRequest): Promise<AiGenerationResponse> {
     const response = await fetch(`${this.baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: request.model,
-        messages: request.messages,
+        messages: request.messages.map((message) => this.mapMessage(message)),
         stream: false,
         think: false,
         keep_alive: this.keepAlive,
+        ...(request.format !== undefined && { format: request.format }),
         options: {
           ...(request.temperature !== undefined && {
             temperature: request.temperature,
@@ -50,12 +72,22 @@ export class OllamaProvider implements AiProvider {
     });
 
     if (!response.ok) {
-      throw new Error(`Ollama API returned HTTP ${response.status}`);
+      let errorDetails = '';
+
+      try {
+        const errorBody = (await response.json()) as OllamaErrorResponse;
+
+        errorDetails = errorBody.error ?? '';
+      } catch {
+
+      }
+
+      throw new Error(`Ollama API returned HTTP ${response.status}${ errorDetails ? `: ${errorDetails}` : '' }`);
     }
 
     const result = (await response.json()) as OllamaChatResponse;
 
-    if (!result.message || typeof result.message.content !== 'string') {
+    if (!result.message || typeof result.message.content !== 'string' || typeof result.model !== 'string') {
       throw new Error('Ollama returned an invalid response');
     }
 

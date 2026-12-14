@@ -1,0 +1,4 @@
+{
+    "python.analysis.extraPaths": ["./vision-worker"],
+    "python.defaultInterpreterPath": "./vision-worker/.venv/Scripts/python.exe"
+}

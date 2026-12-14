@@ -10,7 +10,7 @@ export class ConversationsService {
 
   async create(userId: string, dto: CreateConversationDto) {
     return this.prisma.conversation.create({
-      data: { userId, title: dto.title ?? 'Новый диалог' },
+      data: { userId, title: dto.title ?? 'Новый диалог', metadata: { assistantId: dto.assistantId }},
     });
   }
 
@@ -25,12 +25,44 @@ export class ConversationsService {
         orderBy: { updatedAt: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
+        include: {
+          _count: {
+            select: { messages: true},
+          },
+          messages: {
+            take: 1,
+            orderBy: { createdAt: 'desc' },
+            select: { content: true, createdAt: true },
+          },
+        },
       }),
 
       this.prisma.conversation.count({ where }),
     ]);
 
-    return { items, meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+    return {
+      items: items.map((conversation) => {
+        const metadata =
+          conversation.metadata &&
+          typeof conversation.metadata === 'object' &&
+          !Array.isArray(conversation.metadata) ? conversation.metadata as Record<string, unknown> : {};
+
+        return {
+          id: conversation.id,
+          userId: conversation.userId,
+          title: conversation.title,
+          status: conversation.status,
+          metadata: conversation.metadata,
+          assistantId: metadata.assistantId ?? null,
+          messagesCount: conversation._count.messages,
+          lastMessage: conversation.messages[0]?.content ?? null,
+          createdAt: conversation.createdAt,
+          updatedAt: conversation.updatedAt,
+        };
+      }),
+
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   async findOne(userId: string, id: string) {
@@ -48,13 +80,20 @@ export class ConversationsService {
 
   async update(userId: string, id: string, dto: UpdateConversationDto) {
     const result = await this.prisma.conversation.updateMany({
-      where: { id, userId, deletedAt: null },
+      where: {
+        id,
+        userId,
+        deletedAt: null,
+      },
       data: {
         ...(dto.title !== undefined && {
           title: dto.title,
         }),
         ...(dto.status !== undefined && {
           status: dto.status,
+        }),
+        ...(dto.metadata !== undefined && {
+          metadata: dto.metadata,
         }),
       },
     });

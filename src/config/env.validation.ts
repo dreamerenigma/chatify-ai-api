@@ -13,4 +13,9 @@ export const envValidationSchema = Joi.object({
   AI_MODEL: Joi.string().default('mock-chat'),
   OLLAMA_BASE_URL: Joi.string().uri().default('http://localhost:11434'),
   OLLAMA_KEEP_ALIVE: Joi.string().default('10m'),
+  VISION_PROVIDER: Joi.string().valid('mock', 'ollama').default('ollama'),
+  VISION_MODEL: Joi.string().default('qwen3-vl:4b'),
+  VISION_TEMPERATURE: Joi.number().min(0).max(2).default(0.3),
+  VISION_MAX_TOKENS: Joi.number().integer().positive().default(1024),
+  VISION_TIMEOUT_MS: Joi.number().integer().min(1000).default(180000),
 });

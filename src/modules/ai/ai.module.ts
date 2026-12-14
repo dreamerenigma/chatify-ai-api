@@ -21,7 +21,7 @@ import { OllamaProvider } from './providers/ollama/ollama.provider.js';
     ContextBuilder,
     AiOrchestrator,
   ],
-  exports: [AiOrchestrator],
+  exports: [AiOrchestrator, ModelGateway],
 })
 
 export class AiModule {}

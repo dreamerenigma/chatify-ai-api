@@ -1,7 +1,9 @@
+import multipart from '@fastify/multipart';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
+import { ValidationPipe } from '@nestjs/common';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter());
@@ -12,6 +14,8 @@ async function bootstrap() {
 
   app.setGlobalPrefix(`${apiPrefix}/${apiVersion}`);
   app.enableCors({ origin: configService.get<string>('FRONTEND_URL', 'http://localhost:3003') });
+  await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 5, parts: 6 } });
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true } ));
 
   await app.listen(port, '0.0.0.0');
 

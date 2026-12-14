@@ -26,16 +26,36 @@ enum MessageStatus {
   FAILED
 }
 
+enum PlantCareActionType {
+  WATERING
+  FERTILIZING
+  REPOTTING
+  PRUNING
+  TREATMENT
+  INSPECTION
+  OTHER
+}
+
+enum PlantHealthStatus {
+  HEALTHY
+  NEEDS_ATTENTION
+  CRITICAL
+  UNKNOWN
+}
+
 model User {
-  id            String             @id @default(uuid()) @db.Uuid
-  firebaseUid   String?            @unique @db.VarChar(128)
-  email         String?            @unique @db.VarChar(320)
-  passwordHash  String?            @db.VarChar(255)
-  displayName   String?            @db.VarChar(100)
-  avatarUrl     String?            @db.Text
+  id            String         @id @default(uuid()) @db.Uuid
+  firebaseUid   String?        @unique @db.VarChar(128)
+  email         String?        @unique @db.VarChar(320)
+  passwordHash  String?        @db.VarChar(255)
+  displayName   String?        @db.VarChar(100)
+  avatarUrl     String?        @db.Text
   conversations Conversation[]
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  plants        Plant[]
+  observations  Observation[]
+  careLogs      PlantCareLog[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   deletedAt     DateTime?
 
   @@index([deletedAt])
@@ -43,16 +63,16 @@ model User {
 }
 
 model Conversation {
-  id            String             @id @default(uuid()) @db.Uuid
-  userId        String?            @db.Uuid
-  user          User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
-  title         String             @default("Новый диалог") @db.VarChar(255)
-  status        ConversationStatus @default(ACTIVE)
-  metadata      Json?
-  messages      Message[]
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
-  deletedAt     DateTime?
+  id        String             @id @default(uuid()) @db.Uuid
+  userId    String?            @db.Uuid
+  user      User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  title     String             @default("Новый диалог") @db.VarChar(255)
+  status    ConversationStatus @default(ACTIVE)
+  metadata  Json?
+  messages  Message[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  deletedAt DateTime?
 
   @@index([userId, status, updatedAt])
   @@index([deletedAt])
@@ -79,4 +99,85 @@ model Message {
   @@index([conversationId, role])
   @@index([status, createdAt])
   @@map("messages")
+}
+
+model AIAssistant {
+  id               String    @id @db.VarChar(100)
+  name             String    @db.VarChar(100)
+  description      String    @db.Text
+  shortDescription String?   @db.VarChar(255)
+  avatar           String?   @db.Text
+  type             String    @default("GENERAL")
+  category         String?
+  welcomeMessage   String?   @db.Text
+  isEnabled        Boolean   @default(true)
+  isFeatured       Boolean   @default(false)
+  isPremium        Boolean   @default(false)
+  modelId          String    @db.VarChar(100)
+  capabilities     Json?
+  sortOrder        Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  @@index([isEnabled, sortOrder])
+  @@map("ai_assistants")
+}
+
+model Plant {
+  id           String         @id @default(uuid()) @db.Uuid
+  userId       String         @db.Uuid
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String         @db.VarChar(150)
+  species      String?        @db.VarChar(150)
+  description  String?        @db.Text
+  location     String?        @db.VarChar(255)
+  observations Observation[]
+  careLogs     PlantCareLog[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  deletedAt    DateTime?
+
+  @@index([userId, createdAt])
+  @@index([userId, deletedAt])
+  @@map("plants")
+}
+
+model Observation {
+  id            String            @id @default(uuid()) @db.Uuid
+  userId        String            @db.Uuid
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plantId       String?           @db.Uuid
+  plant         Plant?            @relation(fields: [plantId], references: [id], onDelete: SetNull)
+  type          String            @db.VarChar(50)
+  source        String            @db.VarChar(50)
+  summary       String?           @db.Text
+  analysis      Json?
+  healthStatus  PlantHealthStatus @default(UNKNOWN)
+  imageUrl      String?           @db.Text
+  imageMimeType String?           @db.VarChar(100)
+  imageSize     Int?
+  capturedAt    DateTime?
+  createdAt     DateTime          @default(now())
+
+  @@index([userId, createdAt])
+  @@index([plantId, createdAt])
+  @@index([userId, healthStatus])
+  @@map("observations")
+}
+
+model PlantCareLog {
+  id          String              @id @default(uuid()) @db.Uuid
+  userId      String              @db.Uuid
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plantId     String              @db.Uuid
+  plant       Plant               @relation(fields: [plantId], references: [id], onDelete: Cascade)
+  type        PlantCareActionType
+  description String?             @db.Text
+  performedAt DateTime            @default(now())
+  createdAt   DateTime            @default(now())
+
+  @@index([userId, performedAt])
+  @@index([plantId, performedAt])
+  @@map("plant_care_logs")
 }

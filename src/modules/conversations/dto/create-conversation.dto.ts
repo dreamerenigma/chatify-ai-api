@@ -9,4 +9,6 @@ export class CreateConversationDto {
   @IsOptional()
   @IsObject()
   metadata?: Record<string, unknown>;
+  @IsString()
+  assistantId!: string;
 }

@@ -23,7 +23,6 @@ describe('AppController', () => {
         },
       ],
     }).compile();
-
     appController = app.get<AppController>(AppController);
   });
 
