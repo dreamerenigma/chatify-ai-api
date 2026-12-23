@@ -8,11 +8,15 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package*.json ./
-RUN npm ci
+RUN npm ci \
+    --fetch-retries=5 \
+    --fetch-retry-mintimeout=20000 \
+    --fetch-retry-maxtimeout=120000 \
+    --maxsockets=5
 
 COPY . .
 
-RUN npx prisma generate
+RUN DATABASE_URL="postgresql://postgres:build-placeholder@localhost:5432/chatify?schema=public" npx prisma generate
 RUN npm run build
 
 
