@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: chatify-ai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: chatify
+    volumes:
+      - chatify_ai_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d chatify"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - chatify-ai-network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chatify-ai-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/chatify-firebase-service-account.json
+    ports:
+      - "127.0.0.1:3008:3001"
+    volumes:
+      - /opt/chatify/secrets/chatify-6fdfb-firebase-adminsdk-pwlcz-3f90e6672e.json:/run/secrets/chatify-firebase-service-account.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - chatify-ai-network
+
+volumes:
+  chatify_ai_postgres_data:
+    name: chatify_ai_postgres_data
+
+networks:
+  chatify-ai-network:
+    name: chatify-ai-network
